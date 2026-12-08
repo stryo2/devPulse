@@ -30,6 +30,8 @@ export const listActivity = async (req, res) => {
         date: activity.timestamp,
         platform: activity.platform,
         type: activity.activityType,
+        title: activity.title,
+        repo: activity.metadata?.repo ?? null,
         count: activity.metadata?.solvedCount ?? 1
       }))
     })

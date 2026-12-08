@@ -21,6 +21,18 @@ const buildDateSpine = (windowStart, days) => {
   return spine
 }
 
+// Snapped to a UTC day boundary so the SQL filter and the daily spine cover
+// exactly the same range — otherwise `days=30` yields 31 buckets.
+const buildWindow = (days) => {
+  const now = new Date()
+
+  const windowStart = new Date(
+    startOfUtcDay(now).getTime() - (days - 1) * MS_PER_DAY
+  )
+
+  return { now, windowStart }
+}
+
 // Event-based: rows carry real upstream timestamps, so these are genuine time
 // series. Counting happens in SQL, keeping results exact at any row volume.
 const computeGithubAnalytics = async (userId, windowStart, days) => {
@@ -228,13 +240,7 @@ export const computeUserAnalytics = async (userId, { days }) => {
     throw new Error("User id is required")
   }
 
-  const now = new Date()
-
-  // Snapped to a UTC day boundary so the SQL filter and the daily spine cover
-  // exactly the same range — otherwise `days=30` yields 31 buckets.
-  const windowStart = new Date(
-    startOfUtcDay(now).getTime() - (days - 1) * MS_PER_DAY
-  )
+  const { now, windowStart } = buildWindow(days)
 
   const connections = await prisma.connectedPlatform.findMany({
     where: { userId },
@@ -266,5 +272,205 @@ export const computeUserAnalytics = async (userId, { days }) => {
     github,
     leetcode,
     codeforces
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Per-platform detail pages. Window-independent data comes from the
+// `ConnectedPlatform.details` blob written by the sync; anything relative to the
+// window is computed here at read time.
+// ---------------------------------------------------------------------------
+
+export const DETAIL_PLATFORMS = ["github", "leetcode", "codeforces"]
+
+const GITHUB_EVENT_TYPES = ["push", "pull_request", "issue", "star"]
+
+const githubDetails = async (userId, stored, windowStart, days) => {
+  const [repoRows, typeDailyRows] = await Promise.all([
+    prisma.$queryRaw`
+      SELECT "metadata"->>'repo' AS repo, COUNT(*)::int AS count
+      FROM "ActivitySnapshot"
+      WHERE "userId" = ${userId}
+        AND "platform" = 'github'
+        AND "timestamp" >= ${windowStart}
+        AND "metadata"->>'repo' IS NOT NULL
+      GROUP BY repo
+    `,
+
+    prisma.$queryRaw`
+      SELECT date_trunc('day', "timestamp") AS day,
+        "activityType" AS type,
+        COUNT(*)::int AS count
+      FROM "ActivitySnapshot"
+      WHERE "userId" = ${userId}
+        AND "platform" = 'github'
+        AND "timestamp" >= ${windowStart}
+      GROUP BY day, type
+    `
+  ])
+
+  // GitHub names are case-insensitive; events carry "owner/name".
+  const eventsByRepo = new Map()
+
+  for (const row of repoRows) {
+    const key = row.repo.toLowerCase()
+    eventsByRepo.set(key, (eventsByRepo.get(key) ?? 0) + row.count)
+  }
+
+  const owner = (stored.username ?? "").toLowerCase()
+
+  const repos = (stored.repos ?? []).map((repo) => {
+    const name = (repo.name ?? "").toLowerCase()
+
+    return {
+      name: repo.name,
+      language: repo.language ?? null,
+      stars: repo.stars ?? 0,
+      forks: repo.forks ?? 0,
+      pushedAt: repo.pushedAt ?? null,
+      eventsInWindow:
+        (eventsByRepo.get(`${owner}/${name}`) ?? 0) +
+        (eventsByRepo.get(name) ?? 0)
+    }
+  })
+
+  const languageCounts = new Map()
+
+  for (const repo of repos) {
+    if (repo.language) {
+      languageCounts.set(repo.language, (languageCounts.get(repo.language) ?? 0) + 1)
+    }
+  }
+
+  const languages = [...languageCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([language, count]) => ({ language, repos: count }))
+
+  const countsByDay = new Map()
+
+  for (const row of typeDailyRows) {
+    if (!GITHUB_EVENT_TYPES.includes(row.type)) {
+      continue
+    }
+
+    const date = toDateKey(row.day)
+    const day = countsByDay.get(date) ?? {}
+    day[row.type] = (day[row.type] ?? 0) + row.count
+    countsByDay.set(date, day)
+  }
+
+  const byTypeDaily = buildDateSpine(windowStart, days).map((date) => {
+    const day = countsByDay.get(date) ?? {}
+
+    return {
+      date,
+      push: day.push ?? 0,
+      pull_request: day.pull_request ?? 0,
+      issue: day.issue ?? 0,
+      star: day.star ?? 0
+    }
+  })
+
+  return {
+    username: stored.username,
+    avatarUrl: stored.avatarUrl ?? null,
+    profile: {
+      followers: stored.profile?.followers ?? 0,
+      following: stored.profile?.following ?? 0,
+      publicRepos: stored.profile?.publicRepos ?? 0
+    },
+    repos,
+    languages,
+    byTypeDaily
+  }
+}
+
+const leetcodeDetails = (stored, windowStart, days) => {
+  const countsByDay = new Map()
+
+  for (const [epochSeconds, count] of Object.entries(stored.submissionCalendar ?? {})) {
+    const date = toDateKey(new Date(Number(epochSeconds) * 1000))
+    countsByDay.set(date, (countsByDay.get(date) ?? 0) + Number(count))
+  }
+
+  const calendar = buildDateSpine(windowStart, days).map((date) => ({
+    date,
+    count: countsByDay.get(date) ?? 0
+  }))
+
+  return {
+    username: stored.username,
+    ranking: stored.ranking ?? null,
+    recent: stored.recent ?? [],
+    calendar,
+    submissionsInWindow: calendar.reduce((sum, day) => sum + day.count, 0),
+    activeDaysInWindow: calendar.filter((day) => day.count > 0).length
+  }
+}
+
+const codeforcesDetails = (stored, windowStart) => {
+  const contests = stored.contests ?? []
+  const from = windowStart.toISOString()
+
+  return {
+    username: stored.username,
+    rating: stored.rating ?? null,
+    maxRating: stored.maxRating ?? null,
+    rank: stored.rank ?? null,
+    maxRank: stored.maxRank ?? null,
+    contests,
+    // ISO strings in the same format compare chronologically.
+    contestsInWindow: contests.filter((contest) => contest.date >= from).length,
+    problems: {
+      solved: stored.problems?.solved ?? 0,
+      attempted: stored.problems?.attempted ?? 0,
+      byRating: stored.problems?.byRating ?? [],
+      topTags: stored.problems?.topTags ?? [],
+      verdicts: stored.problems?.verdicts ?? {}
+    }
+  }
+}
+
+/**
+ * Detail view for one platform over a trailing window. `details` is null when
+ * the platform is not connected or has never synced successfully.
+ */
+export const computePlatformDetails = async (userId, platform, { days }) => {
+  if (!userId) {
+    throw new Error("User id is required")
+  }
+
+  const { now, windowStart } = buildWindow(days)
+
+  const connection = await prisma.connectedPlatform.findUnique({
+    where: { userId_platform: { userId, platform } },
+    select: { details: true, lastSyncedAt: true, lastSyncError: true }
+  })
+
+  const stored = connection?.details ?? null
+
+  let details = null
+
+  if (stored) {
+    if (platform === "github") {
+      details = await githubDetails(userId, stored, windowStart, days)
+    } else if (platform === "leetcode") {
+      details = leetcodeDetails(stored, windowStart, days)
+    } else if (platform === "codeforces") {
+      details = codeforcesDetails(stored, windowStart)
+    }
+  }
+
+  return {
+    platform,
+    window: {
+      days,
+      from: windowStart,
+      to: now
+    },
+    connected: Boolean(connection),
+    lastSyncedAt: connection?.lastSyncedAt ?? null,
+    lastSyncError: connection?.lastSyncError ?? null,
+    details
   }
 }

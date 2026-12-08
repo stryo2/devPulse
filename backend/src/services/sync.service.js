@@ -58,6 +58,109 @@ const github = new GithubAdapter()
 const leetcode = new LeetcodeAdapter()
 const codeforces = new CodeforcesAdapter()
 
+const PLATFORM_LABELS = {
+  github: "GitHub",
+  leetcode: "LeetCode",
+  codeforces: "Codeforces"
+}
+
+const NETWORK_ERROR_CODES = new Set([
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ETIMEDOUT",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "EPIPE",
+  "ECONNABORTED"
+])
+
+/**
+ * Maps an adapter failure to a short message that is safe to show the user —
+ * never upstream bodies, tokens or stack details.
+ */
+export const describeSyncError = (platform, error) => {
+  const label = PLATFORM_LABELS[platform] ?? platform
+  const status = error?.statusCode ?? error?.response?.status
+
+  if (status === 404) {
+    return `${label} account not found`
+  }
+
+  if (platform === "github" && status === 401) {
+    return "GitHub authorization expired, reconnect GitHub"
+  }
+
+  if (
+    status === 429 ||
+    (status === 403 && error?.response?.headers?.["x-ratelimit-remaining"] === "0") ||
+    /call limit exceeded/i.test(error?.message ?? "")
+  ) {
+    return `${label} rate limit reached, try again later`
+  }
+
+  if (status === 403) {
+    return `${label} denied access`
+  }
+
+  if (
+    (typeof status === "number" && status >= 500) ||
+    NETWORK_ERROR_CODES.has(error?.code)
+  ) {
+    return `${label} is unreachable right now`
+  }
+
+  return `${label} sync failed`
+}
+
+// What is persisted on ConnectedPlatform.details. Window-relative figures are
+// computed at read time, so only window-independent data is kept here.
+const buildDetails = (platform, data) => {
+  if (platform === "github") {
+    return {
+      username: data.profile.username,
+      avatarUrl: data.profile.avatarUrl ?? null,
+      profile: {
+        followers: data.profile.followers ?? 0,
+        following: data.profile.following ?? 0,
+        publicRepos: data.profile.publicRepos ?? 0
+      },
+      repos: data.repos
+    }
+  }
+
+  if (platform === "leetcode") {
+    return {
+      username: data.profile.username,
+      ranking: data.profile.ranking ?? null,
+      recent: data.recent ?? [],
+      // { "<epoch seconds at UTC midnight>": count }
+      submissionCalendar: data.submissionCalendar ?? {}
+    }
+  }
+
+  if (platform === "codeforces") {
+    return {
+      username: data.profile.username,
+      rating: data.profile.rating ?? null,
+      maxRating: data.profile.maxRating ?? null,
+      rank: data.profile.rank ?? null,
+      maxRank: data.profile.maxRank ?? null,
+      contests: data.contests ?? [],
+      problems: data.problems ?? {
+        solved: 0,
+        attempted: 0,
+        byRating: [],
+        topTags: [],
+        verdicts: {}
+      }
+    }
+  }
+
+  return null
+}
+
 export const syncUserActivity = async (userId) => {
   try {
     if (!userId) {
@@ -95,7 +198,9 @@ export const syncUserActivity = async (userId) => {
         if (connection.platform === "codeforces") {
           return {
             platform: "codeforces",
-            data: await codeforces.fetch(connection.username)
+            data: await codeforces.fetch(connection.username, {
+              includeHistory: true
+            })
           }
         }
 
@@ -146,6 +251,38 @@ export const syncUserActivity = async (userId) => {
         skipDuplicates: true
       })
     }
+
+    // After the activity write, so `lastSyncedAt` never runs ahead of the rows
+    // the analytics read. updateMany tolerates a connection removed mid-sync.
+    const syncedAt = new Date()
+
+    await Promise.all(
+      results.map((result, index) => {
+        const connection = connections[index]
+
+        if (result.status === "fulfilled") {
+          if (!result.value) {
+            return null
+          }
+
+          return prisma.connectedPlatform.updateMany({
+            where: { id: connection.id },
+            data: {
+              details: buildDetails(result.value.platform, result.value.data),
+              lastSyncedAt: syncedAt,
+              lastSyncError: null
+            }
+          })
+        }
+
+        return prisma.connectedPlatform.updateMany({
+          where: { id: connection.id },
+          data: {
+            lastSyncError: describeSyncError(connection.platform, result.reason)
+          }
+        })
+      })
+    )
 
     return {
       success: true,

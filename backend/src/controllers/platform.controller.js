@@ -1,7 +1,12 @@
 import {
   exchangeGithubCodeForToken,
-  fetchGithubAuthenticatedUser
+  fetchGithubAuthenticatedUser,
+  buildGithubAuthorizeUrl,
+  githubRedirectUri,
+  frontendUrl,
+  listConnectedPlatforms
 } from "../services/platform.service.js"
+import { githubLoginCallback } from "./auth.controller.js"
 
 import { encrypt } from "../utils/crypto.js"
 import prisma from "../lib/prisma.js"
@@ -12,11 +17,7 @@ import { CodeforcesAdapter } from "../adapters/codeforces.adapter.js"
 const leetcode = new LeetcodeAdapter()
 const codeforces = new CodeforcesAdapter()
 
-const githubRedirectUri = () =>
-  `${process.env.API_BASE_URL || "http://localhost:3000"}/api/platforms/github/callback`
-
-const frontendRedirectUri = () =>
-  process.env.FRONTEND_URL || "http://localhost:5173"
+const frontendRedirectUri = frontendUrl
 
 const upsertPlatformConnection = async ({ userId, platform, username, platformUserId, accessToken }) => {
   return prisma.connectedPlatform.upsert({
@@ -58,22 +59,15 @@ export const connectGithub = async (req, res) => {
       })
     }
 
-    const redirectUri = githubRedirectUri()
-
     // Signed state carries the user id through the public callback, which has no
     // session of its own, and doubles as the CSRF check.
     const state = jwt.sign(
-      { userId: req.user.id },
+      { userId: req.user.id, purpose: "connect" },
       process.env.JWT_SECRET,
       { expiresIn: "10m" }
     )
 
-    const githubUrl =
-      `https://github.com/login/oauth/authorize` +
-      `?client_id=${process.env.GITHUB_CLIENT_ID}` +
-      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-      `&scope=${encodeURIComponent("read:user user:email")}` +
-      `&state=${encodeURIComponent(state)}`
+    const githubUrl = buildGithubAuthorizeUrl(state)
 
     return res.status(200).json({
       success: true,
@@ -93,6 +87,16 @@ export const connectGithub = async (req, res) => {
 
 
 export const githubCallback = async (req, res) => {
+
+  // Sign-in and connect share this callback. Peeking (unverified) at the state
+  // only picks the branch; the login handler verifies it before trusting it. A
+  // state without `purpose` predates sign-in and is a connect.
+  const peekedState =
+    typeof req.query.state === "string" ? jwt.decode(req.query.state) : null
+
+  if (peekedState?.purpose === "login") {
+    return githubLoginCallback(req, res)
+  }
 
   try {
 
@@ -130,6 +134,11 @@ export const githubCallback = async (req, res) => {
         state,
         process.env.JWT_SECRET
       )
+
+      // A login state must never be accepted as a connect.
+      if ((decodedState.purpose ?? "connect") !== "connect") {
+        throw new Error("Wrong OAuth state purpose")
+      }
     } catch (err) {
 
       return res.status(400).json({
@@ -309,6 +318,31 @@ export const connectCodeforces = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to connect Codeforces"
+    })
+  }
+}
+
+export const listPlatforms = async (req, res) => {
+  try {
+    const userId = req.user?.id
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "User not authenticated"
+      })
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: await listConnectedPlatforms(userId)
+    })
+  } catch (error) {
+    console.error("List platforms error:", error.message)
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load platforms"
     })
   }
 }

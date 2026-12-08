@@ -1,5 +1,7 @@
+import { Job } from "bullmq";
 import syncQueue from "../queues/sync.queue.js";
 import { enqueueScheduledSyncs } from "../services/sync.service.js";
+import { listConnectedPlatforms } from "../services/platform.service.js";
 
 export const triggerSync = async (req, res) => {
   try {
@@ -48,6 +50,51 @@ export const runAllSyncs = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Fan-out failed"
+    })
+  }
+}
+
+/**
+ * Polled by the frontend after POST /trigger. The job is reported only to the
+ * user it belongs to; anything else (unknown, expired, someone else's) is
+ * `job: null`, indistinguishable on purpose.
+ */
+export const getSyncStatus = async (req, res) => {
+  try {
+    const userId = req.user?.id
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "User not authenticated"
+      })
+    }
+
+    const jobId = typeof req.query.jobId === "string" ? req.query.jobId.trim() : ""
+
+    let job = null
+
+    if (jobId) {
+      const found = await Job.fromId(syncQueue, jobId)
+
+      if (found && found.data?.userId === userId) {
+        job = { id: found.id, state: await found.getState() }
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        job,
+        platforms: await listConnectedPlatforms(userId)
+      }
+    })
+  } catch (error) {
+    console.error("Sync status error:", error.message)
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load sync status"
     })
   }
 }

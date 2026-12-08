@@ -1,0 +1,36 @@
+// Linguist colours for common languages; anything else gets a neutral tone.
+const COLORS = {
+  JavaScript: "#f1e05a",
+  TypeScript: "#3178c6",
+  Python: "#3572a5",
+  Java: "#b07219",
+  Go: "#00add8",
+  Rust: "#dea584",
+  "C++": "#f34b7d",
+  C: "#555555",
+  "C#": "#178600",
+  Ruby: "#701516",
+  PHP: "#4f5d95",
+  Swift: "#f05138",
+  Kotlin: "#a97bff",
+  Dart: "#00b4ab",
+  Shell: "#89e051",
+  HTML: "#e34c26",
+  CSS: "#663399",
+  SCSS: "#c6538c",
+  Vue: "#41b883",
+  Svelte: "#ff3e00",
+  "Jupyter Notebook": "#da5b0b",
+  Lua: "#000080",
+  Haskell: "#5e5086",
+  Elixir: "#6e4a7e",
+  Scala: "#c22d40",
+  HCL: "#844fba",
+  Dockerfile: "#384d54",
+  MDX: "#fcb32c",
+  Zig: "#ec915c",
+  Nix: "#7e7eff",
+  Other: "#4a4a55"
+}
+
+export const languageColor = (language) => COLORS[language] ?? "#6b6b76"

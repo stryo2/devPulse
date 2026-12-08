@@ -4,7 +4,34 @@ import { http } from "../utils/http.js"
 
 import { withRetry } from "../utils/retry.js"
 
+const RECENT_LIMIT = 20
 
+// `submissionCalendar` is a JSON string of { "<epoch seconds>": count }, keyed
+// by UTC midnight and covering roughly the last year.
+const parseSubmissionCalendar = (raw) => {
+  if (!raw) {
+    return {}
+  }
+
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw
+    const calendar = {}
+
+    for (const [epochSeconds, count] of Object.entries(parsed ?? {})) {
+      const seconds = Number(epochSeconds)
+      const value = Number(count)
+
+      if (Number.isFinite(seconds) && Number.isFinite(value) && value > 0) {
+        calendar[String(seconds)] = value
+      }
+    }
+
+    return calendar
+  } catch (error) {
+    console.error("LeetCode submission calendar could not be parsed:", error.message)
+    return {}
+  }
+}
 
 export class LeetcodeAdapter extends BaseAdapter {
 
@@ -16,7 +43,7 @@ export class LeetcodeAdapter extends BaseAdapter {
     }
 
     const query = `
-query userProfile($username: String!) {
+query userProfile($username: String!, $limit: Int!) {
   matchedUser(username: $username) {
     username
 
@@ -31,6 +58,15 @@ query userProfile($username: String!) {
       ranking
       reputation
     }
+
+    submissionCalendar
+  }
+
+  recentAcSubmissionList(username: $username, limit: $limit) {
+    id
+    title
+    titleSlug
+    timestamp
   }
 }
 `
@@ -41,7 +77,8 @@ query userProfile($username: String!) {
           {
             query,
             variables: {
-              username: normalizedUsername
+              username: normalizedUsername,
+              limit: RECENT_LIMIT
             }
           }
         )
@@ -74,21 +111,40 @@ query userProfile($username: String!) {
         throw notFound
       }
 
+      const recent = (response.data?.data?.recentAcSubmissionList ?? [])
+        .map((submission) => {
+          const seconds = Number(submission.timestamp)
+
+          return {
+            id: String(submission.id),
+            title: submission.title,
+            titleSlug: submission.titleSlug,
+            timestamp: Number.isFinite(seconds)
+              ? new Date(seconds * 1000).toISOString()
+              : null
+          }
+        })
+        .filter((submission) => submission.timestamp)
+
       return {
 
-  platform: "leetcode",
+        platform: "leetcode",
 
-  profile: {
+        profile: {
 
-    username: user.username,
+          username: user.username,
 
-    ranking: user.profile.ranking,
+          ranking: user.profile?.ranking ?? null,
 
-    reputation: user.profile.reputation,
+          reputation: user.profile?.reputation ?? null,
 
-  },
+        },
 
-        solvedStats: user.submitStats?.acSubmissionNum ?? []
+        solvedStats: user.submitStats?.acSubmissionNum ?? [],
+
+        recent,
+
+        submissionCalendar: parseSubmissionCalendar(user.submissionCalendar)
       }
     } catch (error) {
       console.error("LeetCode fetch failed:", error.message)

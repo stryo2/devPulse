@@ -1,7 +1,10 @@
 import axios from "axios"
 import { clearToken, getToken } from "../lib/session"
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api"
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api"
+
+const baseURL = API_BASE_URL
 
 // A production bundle silently pointing at localhost is hard to diagnose.
 if (import.meta.env.PROD && !import.meta.env.VITE_API_BASE_URL) {
@@ -33,8 +36,10 @@ http.interceptors.response.use(
       // Full reload rather than a router navigate: no router context here, and a
       // hard reset clears state derived from the dead session. Guarded against
       // reloading the login page in a loop.
-      if (window.location.pathname !== "/") {
-        window.location.replace("/")
+      const path = window.location.pathname
+
+      if (path.startsWith("/dashboard")) {
+        window.location.replace("/login")
       }
     }
 
