@@ -49,6 +49,13 @@ const buildHistory = () => {
 
 const HISTORY = buildHistory()
 
+const DEMO_TITLES = {
+  push: "Pushed commits",
+  pull_request: "Opened pull request",
+  issue: "Opened issue",
+  star: "Starred repository"
+}
+
 const TYPE_SHARE = { pull_request: 0.16, issue: 0.09, star: 0.05 }
 
 const REPO_SHARE = [
@@ -168,12 +175,17 @@ export const buildDemoActivities = (limit = 50) => {
         Math.min(base + hour * 60 * 60 * 1000, Date.now() - 10 * 60 * 1000)
       ).toISOString()
 
+    const type = githubTypes[Math.floor(random() * githubTypes.length)]
+    const repo = REPO_SHARE[Math.floor(random() * 4)][0]
+
     rows.push({
       id: `demo-gh-${day.date}`,
       date: at(17 + Math.floor(random() * 5)),
       platform: "github",
-      type: githubTypes[Math.floor(random() * githubTypes.length)],
-      count: 1
+      type,
+      count: 1,
+      title: DEMO_TITLES[type],
+      repo
     })
 
     // Snapshot platforms sync daily; show them every few days to keep the
@@ -184,7 +196,9 @@ export const buildDemoActivities = (limit = 50) => {
         date: at(9),
         platform: "leetcode",
         type: "solved",
-        count: LEETCODE_CURRENT.All - Math.floor((HISTORY.length - 1 - i) / 2)
+        count: LEETCODE_CURRENT.All - Math.floor((HISTORY.length - 1 - i) / 2),
+        title: "Solved count updated",
+        repo: null
       })
     }
 
@@ -194,10 +208,206 @@ export const buildDemoActivities = (limit = 50) => {
         date: at(8),
         platform: "codeforces",
         type: "contest_profile",
-        count: 1
+        count: 1,
+        title: "Contest profile updated",
+        repo: null
       })
     }
   }
 
   return rows.slice(0, limit)
+}
+
+/* ---- Demo shapes for the redesign's additional endpoints ---- */
+
+const DEMO_SYNCED_AT = () => new Date(Date.now() - 14 * 60 * 1000).toISOString()
+
+/** Same shape as GET /auth/me's `user`. */
+export const buildDemoMe = () => ({
+  id: "demo",
+  email: "demo@devpulse.dev",
+  githubUsername: "devpulse-demo"
+})
+
+/** Same shape as GET /platforms's `data`. */
+export const buildDemoPlatforms = () =>
+  ["github", "leetcode", "codeforces"].map((platform) => ({
+    platform,
+    username: "devpulse-demo",
+    connectedAt: new Date(Date.now() - 200 * MS_PER_DAY).toISOString(),
+    lastSyncedAt: DEMO_SYNCED_AT(),
+    lastSyncError: null
+  }))
+
+const DEMO_REPOS = [
+  ["api-gateway", "Go", 48, 9],
+  ["web-client", "TypeScript", 112, 21],
+  ["algorithms", "C++", 34, 6],
+  ["infra", "HCL", 7, 1],
+  ["dotfiles", "Shell", 19, 3],
+  ["cli-tools", "Rust", 61, 4],
+  ["ml-notebooks", "Python", 12, 2],
+  ["portfolio", "TypeScript", 5, 0],
+  ["blog", "MDX", 3, 0],
+  ["leetcode-solutions", "C++", 27, 8]
+]
+
+const LC_PROBLEMS = [
+  ["Longest Substring Without Repeating Characters", "longest-substring-without-repeating-characters"],
+  ["Merge k Sorted Lists", "merge-k-sorted-lists"],
+  ["Trapping Rain Water", "trapping-rain-water"],
+  ["Course Schedule II", "course-schedule-ii"],
+  ["LRU Cache", "lru-cache"],
+  ["Word Ladder", "word-ladder"],
+  ["Coin Change", "coin-change"],
+  ["Median of Two Sorted Arrays", "median-of-two-sorted-arrays"],
+  ["Number of Islands", "number-of-islands"],
+  ["Sliding Window Maximum", "sliding-window-maximum"]
+]
+
+const CF_CONTESTS = (() => {
+  const random = seeded(77)
+  const contests = []
+  let rating = 1350
+  const start = Date.now() - 360 * MS_PER_DAY
+
+  for (let i = 0; i < 22; i += 1) {
+    const delta = Math.round((random() - 0.36) * 90)
+    const oldRating = rating
+    rating = Math.max(1100, rating + delta)
+    contests.push({
+      contestId: 1900 + i * 7,
+      contestName: `Codeforces Round ${880 + i * 3} (Div. ${i % 3 === 0 ? 1 : 2})`,
+      rank: Math.round(400 + random() * 3200),
+      oldRating,
+      newRating: rating,
+      date: new Date(start + i * 16 * MS_PER_DAY).toISOString()
+    })
+  }
+
+  // Shift the whole history so it ends at the summary's current rating.
+  const offset = 1642 - rating
+  return contests.map((c) => ({
+    ...c,
+    oldRating: c.oldRating + offset,
+    newRating: c.newRating + offset
+  }))
+})()
+
+const windowStart = (days) => Date.now() - days * MS_PER_DAY
+
+/** Same shape as GET /analytics/platform/:platform's `data`. */
+export const buildDemoPlatformDetails = (platform, days) => {
+  const now = new Date()
+  const base = {
+    platform,
+    window: { days, from: new Date(windowStart(days)), to: now },
+    connected: true,
+    lastSyncedAt: DEMO_SYNCED_AT(),
+    lastSyncError: null
+  }
+
+  if (platform === "github") {
+    const daily = HISTORY.slice(-days)
+    const random = seeded(days)
+    const byTypeDaily = daily.map(({ date, count }) => {
+      const [push, pr, issue, star] = split(count, [
+        ["push", 0.7],
+        ["pull_request", 0.16],
+        ["issue", 0.09],
+        ["star", 0.05]
+      ]).map(([, value]) => value)
+      return { date, push, pull_request: pr, issue, star }
+    })
+    const total = daily.reduce((sum, d) => sum + d.count, 0)
+    const shares = [0.31, 0.24, 0.12, 0.08, 0.06, 0.1, 0.04, 0.03, 0.01, 0.01]
+
+    const repos = DEMO_REPOS.map(([name, language, stars, forks], index) => ({
+      name: `devpulse-demo/${name}`,
+      language,
+      stars,
+      forks,
+      pushedAt: new Date(Date.now() - Math.floor(random() * Math.min(days, 60)) * MS_PER_DAY).toISOString(),
+      eventsInWindow: Math.round(total * shares[index])
+    }))
+
+    const languageCounts = {}
+    for (const repo of repos) {
+      languageCounts[repo.language] = (languageCounts[repo.language] ?? 0) + 1
+    }
+
+    return {
+      ...base,
+      details: {
+        username: "devpulse-demo",
+        avatarUrl: null,
+        profile: { followers: 128, following: 41, publicRepos: repos.length },
+        repos,
+        languages: Object.entries(languageCounts)
+          .map(([language, count]) => ({ language, repos: count }))
+          .sort((a, b) => b.repos - a.repos),
+        byTypeDaily
+      }
+    }
+  }
+
+  if (platform === "leetcode") {
+    const random = seeded(311)
+    const calendarFull = HISTORY.map(({ date }) => {
+      const roll = random()
+      return { date, count: roll > 0.55 ? Math.round(1 + random() * 6) : 0 }
+    })
+    const calendar = calendarFull.slice(-days)
+    const recent = LC_PROBLEMS.map(([title, titleSlug], index) => ({
+      id: `demo-lc-${index}`,
+      title,
+      titleSlug,
+      timestamp: new Date(Date.now() - (index * 1.7 + 0.3) * MS_PER_DAY).toISOString()
+    }))
+
+    return {
+      ...base,
+      details: {
+        username: "devpulse-demo",
+        ranking: 84211,
+        recent,
+        calendar,
+        submissionsInWindow: calendar.reduce((sum, d) => sum + d.count, 0),
+        activeDaysInWindow: calendar.filter((d) => d.count > 0).length
+      }
+    }
+  }
+
+  if (platform === "codeforces") {
+    const from = windowStart(days)
+    return {
+      ...base,
+      details: {
+        username: "devpulse-demo",
+        rating: 1642,
+        maxRating: 1688,
+        rank: "expert",
+        maxRank: "expert",
+        contests: CF_CONTESTS,
+        contestsInWindow: CF_CONTESTS.filter((c) => new Date(c.date).getTime() >= from).length,
+        problems: {
+          solved: 486,
+          attempted: 531,
+          byRating: [
+            [800, 74], [900, 51], [1000, 58], [1100, 47], [1200, 52], [1300, 44],
+            [1400, 39], [1500, 33], [1600, 29], [1700, 22], [1800, 16], [1900, 10],
+            [2000, 7], [2100, 3], [2200, 1]
+          ].map(([rating, count]) => ({ rating, count })),
+          topTags: [
+            ["greedy", 198], ["math", 171], ["implementation", 160], ["constructive algorithms", 104],
+            ["brute force", 92], ["dp", 88], ["sortings", 79], ["binary search", 61],
+            ["graphs", 38], ["number theory", 35]
+          ].map(([tag, count]) => ({ tag, count })),
+          verdicts: { OK: 742, WRONG_ANSWER: 388, TIME_LIMIT_EXCEEDED: 97, RUNTIME_ERROR: 31, MEMORY_LIMIT_EXCEEDED: 8, COMPILATION_ERROR: 14 }
+        }
+      }
+    }
+  }
+
+  return { ...base, connected: false, details: null }
 }

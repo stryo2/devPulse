@@ -1,0 +1,219 @@
+/* ==========================================================================
+   Data visualisation.
+   ========================================================================== */
+
+:root {
+  --viz-grid: #26262d;
+  --viz-axis: #33333b;
+  --viz-muted: #6b6b76;
+
+  /* Heatmap: neutral empty cell, then a GitHub-style green ramp. */
+  --viz-heat-0: #1e1e24;
+  --viz-heat-1: #0e4429;
+  --viz-heat-2: #006d32;
+  --viz-heat-3: #26a641;
+  --viz-heat-4: #39d353;
+
+  /* LeetCode's own difficulty convention, which users already read. */
+  --viz-easy: #3fb68b;
+  --viz-medium: #f5a524;
+  --viz-hard: #f2696a;
+
+  /* Event types (GitHub) — distinct hues, similar lightness. */
+  --viz-push: #9675ff;
+  --viz-pr: #ee6fae;
+  --viz-issue: #3fb68b;
+  --viz-star: #f5a524;
+}
+
+.chart-frame {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Recharts focus outlines on the svg wrapper look broken in a dark UI. */
+.chart-frame .recharts-wrapper:focus,
+.chart-frame .recharts-surface:focus,
+.chart-frame svg:focus {
+  outline: none;
+}
+
+.is-refreshing {
+  opacity: 0.55;
+  transition: opacity var(--transition);
+}
+
+.chart-skeleton {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding-top: var(--space-4);
+}
+
+.chart-skeleton > .skeleton {
+  flex: 1;
+}
+
+.chart-card__table {
+  margin: var(--space-4) calc(var(--space-5) * -1) calc(var(--space-5) * -1);
+  max-height: 280px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* ---- Legend ---- */
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.chart-legend__swatch--line {
+  height: 2px;
+  width: 12px;
+}
+
+.chart-legend__value {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Tooltip ---- */
+
+.viz-tooltip {
+  min-width: 150px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: rgba(29, 29, 35, 0.97);
+  box-shadow: var(--shadow-md);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.viz-tooltip__label {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+}
+
+.viz-tooltip__title {
+  max-width: 240px;
+  margin-bottom: 6px;
+  color: var(--text-primary);
+  font-weight: var(--fw-medium);
+}
+
+.viz-tooltip__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  line-height: 1.7;
+}
+
+.viz-tooltip__row--total {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.viz-tooltip__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.viz-tooltip__name {
+  flex: 1;
+}
+
+.viz-tooltip__value {
+  color: var(--text-primary);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Heatmap ---- */
+
+.heatmap {
+  width: 100%;
+  min-width: 0;
+}
+
+.heatmap__scroll {
+  position: relative;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.heatmap svg {
+  display: block;
+}
+
+.heatmap__cell {
+  transition: opacity var(--transition);
+}
+
+.heatmap__cell:hover {
+  stroke: var(--text-primary);
+  stroke-width: 1;
+}
+
+.heatmap__tooltip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 8px));
+  z-index: 5;
+  white-space: nowrap;
+}
+
+.heatmap__legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: var(--space-3);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+
+.heatmap__legend span:first-child {
+  margin-right: 4px;
+}
+
+.heatmap__legend span:last-child {
+  margin-left: 4px;
+}
+
+.heatmap__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* ---- Sparkline ---- */
+
+.sparkline {
+  height: 36px;
+  margin-top: var(--space-3);
+}
