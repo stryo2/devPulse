@@ -1,6 +1,11 @@
-const compact = (value) => {
+const compact = (value, exact = false) => {
   if (value === null || value === undefined) {
     return "—"
+  }
+
+  // A rating is an identity, not a magnitude: 1642 must not read as "1.6K".
+  if (exact) {
+    return String(value)
   }
 
   if (Math.abs(value) >= 1000) {
@@ -15,7 +20,7 @@ const compact = (value) => {
 
 // `accent` renders as a dot beside the label, never on the text — a light
 // categorical hue is illegible as type.
-function StatTile({ label, accent, value, unit, delta, deltaLabel, meta, breakdown }) {
+function StatTile({ label, accent, value, exact = false, unit, delta, deltaLabel, meta, breakdown }) {
   const hasDelta = typeof delta === "number" && Number.isFinite(delta)
 
   return (
@@ -32,7 +37,7 @@ function StatTile({ label, accent, value, unit, delta, deltaLabel, meta, breakdo
       </div>
 
       <div className="stat__value">
-        {compact(value)}
+        {compact(value, exact)}
         {unit ? <span className="stat__unit"> {unit}</span> : null}
       </div>
 

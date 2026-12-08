@@ -33,8 +33,8 @@ http.interceptors.response.use(
       // Full reload rather than a router navigate: no router context here, and a
       // hard reset clears state derived from the dead session. Guarded against
       // reloading the login page in a loop.
-      if (window.location.pathname !== "/") {
-        window.location.replace("/")
+      if (window.location.pathname !== "/login") {
+        window.location.replace("/login")
       }
     }
 

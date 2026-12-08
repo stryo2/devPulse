@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import http from "../api/http"
+import { buildDemoActivities } from "../lib/demo"
 
 const KNOWN_PLATFORMS = ["github", "leetcode", "codeforces"]
 
@@ -9,7 +10,7 @@ const dotClass = (platform) =>
 // Stored activityTypes are snake_case; show them as words.
 const humanise = (type) => type.replace(/_/g, " ")
 
-function ActivityTable({ refreshKey = 0 }) {
+function ActivityTable({ refreshKey = 0, demo = false }) {
 
   const [activities, setActivities] = useState([])
   // Starts true: the effect fetches on mount, and setting it in the effect body
@@ -17,33 +18,41 @@ function ActivityTable({ refreshKey = 0 }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
-  const fetchActivities = async () => {
-
-    try {
-      const response = await http.get("/activity?limit=50")
-
-      setActivities(response.data.data)
-      setError("")
-
-    } catch (error) {
-
-      setError(error.response?.data?.message || "Failed to load activity")
-
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Declared after fetchActivities so the reference is initialised, not in its
-  // temporal dead zone.
   useEffect(() => {
+    // Ignores a response that lands after a newer request or an unmount.
+    let cancelled = false
 
-    // Every setState in fetchActivities runs after `await`, i.e. in a microtask
-    // rather than synchronously during the effect — which is the cascading
-    // render this rule exists to prevent.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchActivities()
-  }, [refreshKey])
+    // The demo reads local sample data; the shape matches GET /activity.
+    const request = demo
+      ? Promise.resolve(buildDemoActivities(50))
+      : http.get("/activity?limit=50").then((response) => response.data.data)
+
+    // Every setState runs in a promise callback, not synchronously in the
+    // effect body, so there is no cascading render.
+    request
+      .then((rows) => {
+        if (!cancelled) {
+          setActivities(rows)
+          setError("")
+        }
+      })
+      .catch((requestError) => {
+        if (!cancelled) {
+          setError(
+            requestError.response?.data?.message || "Failed to load activity"
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey, demo])
 
   return (
     <section className="dashboard__section">

@@ -89,7 +89,20 @@ function ContributionHeatmap({ daily }) {
       }
     })
 
-    return { columns: weeks, monthLabels: labels, max: maxCount, total: sum }
+    // A label needs ~2 columns of room: drop one that would run off the right
+    // edge, or collide with the previous label (a month that starts in the
+    // window's last days, or ends in its first).
+    const MIN_LABEL_COLUMNS = 2
+    const fitted = labels.filter((label, index) => {
+      const column = label.x / STEP
+      const fitsRight = column <= weeks.length - MIN_LABEL_COLUMNS
+      const next = labels[index + 1]
+      const clearsNext = !next || (next.x - label.x) / STEP >= MIN_LABEL_COLUMNS
+
+      return fitsRight && clearsNext
+    })
+
+    return { columns: weeks, monthLabels: fitted, max: maxCount, total: sum }
   }, [daily])
 
   if (!columns.length) {

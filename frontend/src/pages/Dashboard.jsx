@@ -4,13 +4,17 @@ import AnalyticsPanel from "../components/analytics/AnalyticsPanel"
 import ThemeToggle from "../components/ThemeToggle"
 import http from "../api/http"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { Link } from "react-router-dom"
 import "../styles/dashboard.css"
+import "../styles/landing.css"
 
 // A sync is queued, not immediate, and there is no job-status endpoint yet — so
 // the page re-reads a few times rather than guessing one delay.
 const REFRESH_DELAYS_MS = [1500, 4000, 8000, 12000]
 
-function Dashboard() {
+// `demo` renders the same page on local sample data: no session, no API calls,
+// and every action that would write is swapped for a sign-up prompt.
+function Dashboard({ demo = false }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
@@ -68,30 +72,53 @@ function Dashboard() {
         <div className="dashboard__actions">
           <ThemeToggle />
 
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={triggerSync}
-            disabled={loading}
-          >
-            {loading ? "Syncing…" : "Sync now"}
-          </button>
+          {demo ? (
+            <>
+              <Link to="/login" className="btn btn--ghost">Log in</Link>
+              <Link to="/register" className="btn btn--primary">Sign up</Link>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={triggerSync}
+              disabled={loading}
+            >
+              {loading ? "Syncing…" : "Sync now"}
+            </button>
+          )}
         </div>
       </header>
+
+      {demo ? (
+        <div className="demo-banner" role="status">
+          <span>
+            <strong>You&apos;re viewing a demo with sample data.</strong>{" "}
+            Sign up to connect your own GitHub, LeetCode and Codeforces accounts.
+          </span>
+          <div className="demo-banner__actions">
+            <Link to="/" className="btn btn--sm">Back to home</Link>
+            <Link to="/register" className="btn btn--primary btn--sm">
+              Create a free account
+            </Link>
+          </div>
+        </div>
+      ) : null}
 
       {error ? <div className="alert">{error}</div> : null}
       {notice ? <div className="notice">{notice}</div> : null}
 
       <AnalyticsPanel
         refreshKey={refreshKey}
-        onSync={triggerSync}
+        onSync={demo ? undefined : triggerSync}
         isSyncing={loading}
+        demo={demo}
       />
 
       {/* A connect changes what the analytics endpoint returns, so re-read. */}
-      <ConnectPlatforms onConnected={refreshNow} />
+      <ConnectPlatforms onConnected={refreshNow} demo={demo} />
 
-      <ActivityTable refreshKey={refreshKey} />
+      <ActivityTable refreshKey={refreshKey} demo={demo} />
 
     </div>
   )

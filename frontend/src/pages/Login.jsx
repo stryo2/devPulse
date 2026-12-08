@@ -7,6 +7,7 @@ import ThemeToggle from "../components/ThemeToggle"
 import AuthArt from "../components/AuthArt"
 import EyeIcon from "../components/EyeIcon"
 import "../styles/dashboard.css"
+import "../styles/landing.css"
 
 function Login() {
 
@@ -49,6 +50,8 @@ function Login() {
 
   return (
     <div className="auth">
+      <Link to="/" className="auth__home">← DevPulse</Link>
+
       <div className="auth__theme">
         <ThemeToggle />
       </div>

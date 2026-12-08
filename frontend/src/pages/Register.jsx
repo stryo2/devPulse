@@ -7,6 +7,7 @@ import ThemeToggle from "../components/ThemeToggle"
 import AuthArt from "../components/AuthArt"
 import EyeIcon from "../components/EyeIcon"
 import "../styles/dashboard.css"
+import "../styles/landing.css"
 
 function Register() {
 
@@ -50,6 +51,8 @@ function Register() {
 
   return (
     <div className="auth">
+      <Link to="/" className="auth__home">← DevPulse</Link>
+
       <div className="auth__theme">
         <ThemeToggle />
       </div>
@@ -62,7 +65,7 @@ function Register() {
 
           <h1 className="auth-split__title">Create an account</h1>
           <p className="auth-split__subtitle">
-            Already have an account? <Link to="/">Log in</Link>
+            Already have an account? <Link to="/login">Log in</Link>
           </p>
 
           {error ? <div className="alert">{error}</div> : null}

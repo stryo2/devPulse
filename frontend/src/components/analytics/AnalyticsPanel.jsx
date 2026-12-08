@@ -20,11 +20,12 @@ const NEVER_SYNCED = "Connected — not synced yet"
 // read "0 problems solved" — a claim about the user, not about missing data.
 const isUnsynced = (block) => Boolean(block) && block.asOf === null
 
-function AnalyticsPanel({ refreshKey = 0, onSync, isSyncing }) {
+function AnalyticsPanel({ refreshKey = 0, onSync, isSyncing, demo = false }) {
   const [days, setDays] = useState(30)
   const { data, error, refetch, isInitialLoad, isRefreshing } = useAnalytics(
     days,
-    refreshKey
+    refreshKey,
+    { demo }
   )
 
   const syncButton = onSync ? (
@@ -146,6 +147,7 @@ function AnalyticsPanel({ refreshKey = 0, onSync, isSyncing }) {
             label="Codeforces"
             accent={ACCENT.codeforces}
             value={codeforces?.current?.rating ?? null}
+            exact
             delta={codeforces?.ratingChangeInWindow ?? undefined}
             deltaLabel={`in the last ${days} days`}
             meta={

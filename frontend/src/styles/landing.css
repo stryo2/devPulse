@@ -1,0 +1,346 @@
+/*
+ * Public landing page. Built on the same tokens as the dashboard: neutral
+ * surfaces, accent only on the primary actions. The hero visual is the real
+ * dashboard components rendering sample data, so it can never drift from what
+ * the product looks like.
+ */
+
+.landing {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--space-6);
+  text-align: left;
+}
+
+/* ---- Nav ---- */
+
+.landing__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5) 0;
+}
+
+.landing__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.landing__brand:hover {
+  text-decoration: none;
+}
+
+/* A tiny pulse glyph, drawn in CSS so it follows the accent token. */
+.landing__mark {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(var(--text-on-accent), var(--text-on-accent)) 4px 10px / 4px 2px no-repeat,
+    linear-gradient(var(--text-on-accent), var(--text-on-accent)) 9px 5px / 2px 12px no-repeat,
+    linear-gradient(var(--text-on-accent), var(--text-on-accent)) 12px 8px / 2px 7px no-repeat,
+    linear-gradient(var(--text-on-accent), var(--text-on-accent)) 15px 10px / 4px 2px no-repeat,
+    var(--accent);
+}
+
+.landing__nav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---- Hero ---- */
+
+.landing__hero {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--space-12) 0 var(--space-8);
+  text-align: center;
+}
+
+.landing__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.landing__eyebrow .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+}
+
+.landing__eyebrow .dot:last-of-type {
+  margin-right: 4px;
+}
+
+.landing__title {
+  margin-top: var(--space-5);
+  font-size: clamp(32px, 5.4vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+.landing__lede {
+  max-width: 600px;
+  margin: var(--space-5) auto 0;
+  font-size: var(--fs-lg);
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.landing__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+}
+
+.landing__ctas .btn--lg {
+  margin-top: 0;
+  padding: 0 var(--space-5);
+}
+
+.landing__fine {
+  margin-top: var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* ---- Preview: the dashboard in a browser frame ---- */
+
+.landing__preview {
+  position: relative;
+  padding-bottom: var(--space-8);
+}
+
+/* A soft accent wash behind the frame; decoration only. */
+.landing__preview::before {
+  content: "";
+  position: absolute;
+  inset: 8% 6% 0;
+  background: radial-gradient(closest-side, var(--accent-subtle), transparent);
+  filter: blur(24px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.landing__window {
+  position: relative;
+  z-index: 1;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-canvas);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.landing__window-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.landing__window-bar > span:not(.landing__window-title) {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+
+.landing__window-title {
+  margin-left: var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.landing__window-body {
+  padding: var(--space-5);
+}
+
+/* The preview is a picture of the product, not a place to hover around. */
+.landing__window-body .card:hover {
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- Sections ---- */
+
+.landing__section {
+  padding: var(--space-12) 0 0;
+}
+
+.landing__section-title {
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.02em;
+}
+
+.landing__grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  margin-top: var(--space-5);
+}
+
+.landing__card-body {
+  margin-top: var(--space-3);
+  font-size: var(--fs-md);
+  line-height: 1.6;
+}
+
+.landing__steps {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing__steps li {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.landing__step-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.landing__step-title {
+  font-size: var(--fs-lg);
+  margin-bottom: var(--space-1);
+}
+
+/* ---- Closing CTA ---- */
+
+.landing__closing {
+  margin-top: var(--space-12);
+  padding: var(--space-12) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-surface);
+  text-align: center;
+}
+
+.landing__closing h2 {
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.02em;
+}
+
+.landing__closing p {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+}
+
+.landing__closing .landing__ctas {
+  margin-top: var(--space-6);
+}
+
+/* ---- Footer ---- */
+
+.landing__footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-8) 0;
+  margin-top: var(--space-8);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .landing {
+    padding: 0 var(--space-4);
+  }
+
+  .landing__nav .btn--ghost {
+    padding: 0 var(--space-2);
+  }
+
+  .landing__hero {
+    padding-top: var(--space-8);
+  }
+
+  .landing__window-body {
+    padding: var(--space-3);
+  }
+
+  .landing__closing {
+    padding: var(--space-8) var(--space-4);
+  }
+}
+
+/* ============================= Demo mode banner ============================= */
+
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-lg);
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+  font-size: var(--fs-base);
+}
+
+.demo-banner__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ============================= Auth: link back home ============================= */
+
+.auth__home {
+  position: absolute;
+  top: var(--space-5);
+  left: var(--space-5);
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+}
+
+.auth__home:hover {
+  color: var(--text-primary);
+  text-decoration: none;
+}

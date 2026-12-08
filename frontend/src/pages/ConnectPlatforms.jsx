@@ -1,7 +1,8 @@
 import http from "../api/http"
 import { useState } from "react"
+import { Link } from "react-router-dom"
 
-function ConnectPlatforms({ onConnected }) {
+function ConnectPlatforms({ onConnected, demo = false }) {
 
   // No token state here — the interceptor in api/http.js attaches the current
   // one per call, so a session established after mount is still picked up.
@@ -9,6 +10,9 @@ function ConnectPlatforms({ onConnected }) {
   const [error, setError] = useState("")
   const [leetcodeUsername, setLeetcodeUsername] = useState("")
   const [codeforcesUsername, setCodeforcesUsername] = useState("")
+
+  // In the demo every control is inert: there is no account to connect to.
+  const locked = loading || demo
 
   const connectGitHub = async () => {
     try {
@@ -70,7 +74,15 @@ function ConnectPlatforms({ onConnected }) {
 
       {error ? <div className="alert">{error}</div> : null}
 
-      <div className="chart-grid">
+      {demo ? (
+        <div className="notice">
+          Connecting is turned off in the demo.{" "}
+          <Link to="/register">Create a free account</Link> to link your own
+          profiles.
+        </div>
+      ) : null}
+
+      <div className={`chart-grid${demo ? " stack-sm" : ""}`}>
 
         <div className="card">
           <div className="connect-card__head">
@@ -89,7 +101,7 @@ function ConnectPlatforms({ onConnected }) {
               type="button"
               className="btn btn--block"
               onClick={connectGitHub}
-              disabled={loading}
+              disabled={locked}
             >
               {loading ? "Connecting…" : "Connect GitHub"}
             </button>
@@ -114,13 +126,14 @@ function ConnectPlatforms({ onConnected }) {
               value={leetcodeUsername}
               onChange={(e) => setLeetcodeUsername(e.target.value)}
               placeholder="LeetCode username"
+              disabled={demo}
               aria-label="LeetCode username"
             />
             <button
               type="button"
               className="btn"
               onClick={connectLeetcode}
-              disabled={loading}
+              disabled={locked}
             >
               Connect
             </button>
@@ -143,13 +156,14 @@ function ConnectPlatforms({ onConnected }) {
               value={codeforcesUsername}
               onChange={(e) => setCodeforcesUsername(e.target.value)}
               placeholder="Codeforces handle"
+              disabled={demo}
               aria-label="Codeforces handle"
             />
             <button
               type="button"
               className="btn"
               onClick={connectCodeforces}
-              disabled={loading}
+              disabled={locked}
             >
               Connect
             </button>

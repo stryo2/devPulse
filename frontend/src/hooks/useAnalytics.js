@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { fetchSummary } from "../api/analytics"
+import { fetchDemoSummary } from "../lib/demo"
 
 /**
  * Loads the analytics summary for a trailing window.
@@ -11,8 +12,11 @@ import { fetchSummary } from "../api/analytics"
  * `isInitialLoad` is distinct from `isRefreshing` because a skeleton is only
  * correct when nothing is on screen yet; a refetch dims the previous render
  * instead, so the layout never jumps.
+ *
+ * `demo` swaps the API call for local sample data; everything downstream is
+ * identical, which is the point of the demo.
  */
-export const useAnalytics = (days, refreshKey = 0) => {
+export const useAnalytics = (days, refreshKey = 0, { demo = false } = {}) => {
   const [reloadToken, setReloadToken] = useState(0)
   const [settled, setSettled] = useState({ key: null, data: null, error: "" })
 
@@ -26,7 +30,9 @@ export const useAnalytics = (days, refreshKey = 0) => {
   useEffect(() => {
     const controller = new AbortController()
 
-    fetchSummary(days, { signal: controller.signal })
+    const load = demo ? fetchDemoSummary : fetchSummary
+
+    load(days, { signal: controller.signal })
       .then((summary) => setSettled({ key, data: summary, error: "" }))
       .catch((requestError) => {
         // An aborted request is a superseded range change, not a failure.
@@ -44,7 +50,7 @@ export const useAnalytics = (days, refreshKey = 0) => {
       })
 
     return () => controller.abort()
-  }, [days, reloadToken, refreshKey, key])
+  }, [days, reloadToken, refreshKey, key, demo])
 
   return {
     data: settled.data,
