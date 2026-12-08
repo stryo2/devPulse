@@ -3,12 +3,14 @@ import {
   connectGithub,
   githubCallback,
   connectLeetcode,
-  connectCodeforces
+  connectCodeforces,
+  listPlatforms
 } from "../controllers/platform.controller.js"
 import authenticate from "../middleware/auth.middleware.js"
 
 const router = express.Router()
 
+router.get("/", authenticate, listPlatforms)
 router.get("/github/connect", authenticate, connectGithub)
 router.post("/leetcode/connect", authenticate, connectLeetcode)
 router.post("/codeforces/connect", authenticate, connectCodeforces)

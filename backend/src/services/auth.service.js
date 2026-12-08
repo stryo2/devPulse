@@ -70,9 +70,10 @@ export const loginUser = async (email, password) => {
       where: { email }
     })
 
-    // Same message for unknown email and wrong password, so the response can't
-    // be used to enumerate registered addresses.
-    if (!user) {
+    // Same message for unknown email, wrong password and a passwordless
+    // (GitHub sign-in) account, so the response can't be used to enumerate
+    // registered addresses or how they sign in.
+    if (!user || !user.password) {
       throw new Error("Invalid credentials")
     }
 
@@ -98,6 +99,106 @@ export const loginUser = async (email, password) => {
     }
   } catch (error) {
     console.error("Login error:", error.message)
+    throw error
+  }
+}
+
+export const getCurrentUser = async (userId) => {
+  if (!userId) {
+    return null
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      connectedPlatforms: {
+        where: { platform: "github" },
+        select: { username: true }
+      }
+    }
+  })
+
+  if (!user) {
+    return null
+  }
+
+  return {
+    id: user.id,
+    email: user.email,
+    githubUsername: user.connectedPlatforms[0]?.username ?? null
+  }
+}
+
+const loginError = (code) => {
+  const error = new Error(code)
+  error.loginCode = code
+  return error
+}
+
+/**
+ * Resolves a GitHub identity to a DevPulse user for sign-in.
+ *
+ * An existing GitHub connection wins. Otherwise a new passwordless account is
+ * created from the primary verified email — but never merged into an existing
+ * account with that email, since GitHub has not proven ownership of it to us.
+ * Throws an error whose `loginCode` is the frontend's `?error=` value.
+ */
+export const signInWithGithub = async ({ githubUser, email, encryptedToken }) => {
+  const platformUserId = githubUser.id.toString()
+
+  const existing = await prisma.connectedPlatform.findFirst({
+    where: { platform: "github", platformUserId },
+    orderBy: { createdAt: "asc" }
+  })
+
+  if (existing) {
+    // Fresh token and login, in case the old token was revoked or renamed.
+    await prisma.connectedPlatform.update({
+      where: { id: existing.id },
+      data: {
+        username: githubUser.login,
+        accessToken: encryptedToken
+      }
+    })
+
+    return { token: generateToken(existing.userId), userId: existing.userId, created: false }
+  }
+
+  if (!email) {
+    throw loginError("github_failed")
+  }
+
+  const emailTaken = await prisma.user.findUnique({ where: { email } })
+
+  if (emailTaken) {
+    throw loginError("email_exists")
+  }
+
+  try {
+    const user = await prisma.user.create({
+      data: {
+        email,
+        password: null,
+        connectedPlatforms: {
+          create: {
+            platform: "github",
+            platformUserId,
+            username: githubUser.login,
+            accessToken: encryptedToken
+          }
+        }
+      }
+    })
+
+    return { token: generateToken(user.id), userId: user.id, created: true }
+  } catch (error) {
+    // Lost a race with a registration for the same email.
+    if (error.code === "P2002") {
+      throw loginError("email_exists")
+    }
+
     throw error
   }
 }

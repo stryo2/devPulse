@@ -12,7 +12,8 @@ datasource db {
 model User {
   id                 String              @id @default(uuid())
   email              String              @unique
-  password           String
+  // Null for accounts created through GitHub sign-in.
+  password           String?
   createAt           DateTime            @default(now())
   connectedPlatforms ConnectedPlatform[]
   activitySnapshots  ActivitySnapshot[]
@@ -30,6 +31,14 @@ model ConnectedPlatform {
   accessToken String?
 
   createdAt DateTime @default(now())
+
+  lastSyncedAt DateTime?
+
+  // Short, user-safe reason the last sync of this platform failed.
+  lastSyncError String?
+
+  // Per-platform aggregates from the last successful sync (never raw submissions).
+  details Json?
 
   userId String
 

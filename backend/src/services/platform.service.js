@@ -1,4 +1,5 @@
 import { http } from "../utils/http.js"
+import prisma from "../lib/prisma.js"
 
 export const exchangeGithubCodeForToken = async (code, redirectUri) => {
   try {
@@ -75,4 +76,59 @@ export const fetchGithubAuthenticatedUser = async (accessToken) => {
     console.error("User profile fetch failed:", error.message)
     throw error
   }
+}
+
+export const githubRedirectUri = () =>
+  `${process.env.API_BASE_URL || "http://localhost:3000"}/api/platforms/github/callback`
+
+export const frontendUrl = () =>
+  process.env.FRONTEND_URL || "http://localhost:5173"
+
+// One OAuth app, one callback, one scope for both connect and sign-in; the
+// signed `state` says which flow the callback is finishing.
+export const buildGithubAuthorizeUrl = (state) =>
+  `https://github.com/login/oauth/authorize` +
+  `?client_id=${process.env.GITHUB_CLIENT_ID}` +
+  `&redirect_uri=${encodeURIComponent(githubRedirectUri())}` +
+  `&scope=${encodeURIComponent("read:user user:email")}` +
+  `&state=${encodeURIComponent(state)}`
+
+export const fetchGithubPrimaryVerifiedEmail = async (accessToken) => {
+  const response = await http.get("https://api.github.com/user/emails", {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "X-GitHub-Api-Version": "2022-11-28"
+    }
+  })
+
+  const primary = (Array.isArray(response.data) ? response.data : []).find(
+    (entry) => entry.primary && entry.verified
+  )
+
+  return primary?.email?.toLowerCase() ?? null
+}
+
+/**
+ * The connection list shared by GET /api/platforms and GET /api/sync/status.
+ */
+export const listConnectedPlatforms = async (userId) => {
+  const connections = await prisma.connectedPlatform.findMany({
+    where: { userId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      platform: true,
+      username: true,
+      createdAt: true,
+      lastSyncedAt: true,
+      lastSyncError: true
+    }
+  })
+
+  return connections.map((connection) => ({
+    platform: connection.platform,
+    username: connection.username,
+    connectedAt: connection.createdAt,
+    lastSyncedAt: connection.lastSyncedAt ?? null,
+    lastSyncError: connection.lastSyncError ?? null
+  }))
 }
