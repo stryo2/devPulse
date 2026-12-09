@@ -8,7 +8,7 @@ Your work as a developer is scattered. Commits live on GitHub, problem-solving l
 competitive results live on Codeforces. DevPulse pulls all three into a single account, keeps a
 historical record, and turns it into analytics you can actually read.
 
-[**Live demo**](https://dev-pulse-lake.vercel.app) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Deployment](docs/DEPLOYMENT.md)
+[**Live app**](https://dev-pulse-lake.vercel.app) · [**Try the demo**](https://dev-pulse-lake.vercel.app/demo) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Deployment](docs/DEPLOYMENT.md)
 
 [![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
@@ -24,50 +24,84 @@ historical record, and turns it into analytics you can actually read.
 
 ---
 
+## What DevPulse does
+
+DevPulse is a dashboard for your coding life. Sign in with GitHub (or email), add your LeetCode
+username and Codeforces handle, and it keeps syncing all three in the background. Instead of
+checking three sites, you open one page and see:
+
+- **How active you've been** — events per day, active days, streaks and your busiest day, over the
+  last 7, 30, 90 or 365 days
+- **Where your time goes** — a year-long contribution calendar that combines GitHub events with
+  LeetCode submissions, plus a per-platform breakdown
+- **Your GitHub work** — pushes, pull requests, issues and stars, the repositories you're most
+  active in, and your language mix
+- **Your problem solving** — LeetCode totals by difficulty, your submission calendar and recently
+  accepted problems
+- **Your competitive record** — Codeforces rating over time against rank bands, contest history with
+  rating deltas, and submission verdicts
+
+Don't want to sign up? **[Try the demo](https://dev-pulse-lake.vercel.app/demo)** — it's the real
+dashboard running on sample data, with no account and no API calls.
+
+---
+
+## Screenshots
+
+![Overview](docs/screenshots/overview.png)
+**Overview** — Headline numbers per platform, the combined contribution calendar, daily activity and
+the platform breakdown. The range picker (7D / 30D / 90D / 1Y) lives in the URL, so views are
+shareable.
+
+|  |  |
+| --- | --- |
+| ![Analytics](docs/screenshots/analytics.png) | ![Repositories](docs/screenshots/repositories.png) |
+| **Analytics** — Active days, daily average, longest streak, busiest day, platform comparison and activity by weekday. | **Repositories** — Every public repo with language, events in range, stars, forks and last push. Sortable and filterable. |
+| ![GitHub](docs/screenshots/github.png) | ![LeetCode](docs/screenshots/leetcode.png) |
+| **GitHub** — Contribution trend by event type, repository activity and language distribution. | **LeetCode** — Difficulty breakdown, submission activity and recently solved problems. |
+| ![Codeforces](docs/screenshots/codeforces.png) | ![Sign in](docs/screenshots/login.png) |
+| **Codeforces** — Rating progression over rank bands, contest history and submission verdicts. | **Sign in** — Continue with GitHub or email, next to a live preview of the dashboard. |
+
+![Landing page](docs/screenshots/landing.png)
+**Landing page** — What DevPulse tracks and how it works, with a preview built from the real dashboard components.
+
+---
+
 ## Features
 
 **🔗 Three-platform integration** — GitHub via OAuth, LeetCode via its public GraphQL API, and
-Codeforces via `user.info`. Each platform is fetched by a dedicated adapter and passed through a
-normalizer before it touches the database.
+Codeforces via its public API (profile, rating history and submissions). Each platform is fetched by
+a dedicated adapter and passed through a normalizer before it touches the database.
 
-**🔐 GitHub OAuth + JWT auth** — Email/password accounts secured with bcrypt. GitHub access tokens
-are encrypted at rest with AES-256-CBC, and the OAuth `state` parameter is itself a signed JWT — it
-identifies the user across the public callback *and* serves as the CSRF check.
+**🔐 GitHub sign-in + JWT auth** — Sign in with GitHub or an email/password account (bcrypt). GitHub
+access tokens are encrypted at rest with AES-256-CBC, and the OAuth `state` parameter is itself a
+signed JWT — it identifies the user across the public callback *and* serves as the CSRF check.
+GitHub sign-in never silently merges into an existing email account.
 
-**📊 Analytics dashboard** — A trailing-window summary over 7, 30, 90 or 365 days: event totals,
-activity by type, a GitHub-style contribution calendar, per-repository breakdowns, LeetCode solve
-counts by difficulty, and Codeforces rating movement.
+**🧭 A full app, not one page** — A sidebar shell with Overview, Analytics, Contributions,
+Repositories, a dedicated page per platform, and Settings for managing connections.
+
+**🧪 No-login demo** — `/demo` mounts the same page tree on seeded sample data, so the numbers stay
+stable between visits and nothing hits the network.
 
 **🕓 Historical activity tracking** — Every sync writes immutable rows keyed by
 `(userId, platform, sourceKey)`, so repeated syncs are idempotent and the record grows into a real
 timeline.
 
 **⚙️ Background sync with BullMQ + Redis** — Syncs never block a request. The API enqueues a job and
-returns; a worker does the fetching, with exponential backoff and three attempts.
+returns; a worker does the fetching, with exponential backoff and three attempts. **Sync now** polls
+the job's status, and each platform records `lastSyncedAt` and its last error, so a stalled worker
+is visible instead of looking like inactivity.
 
 **⏰ Scheduled synchronization** — A cron tick fans out into one sync job per connected user.
 Deduplication keys guarantee a slow sync can never overlap its own next run.
 
-**📈 Charts and visualizations** — Recharts plus a hand-rolled SVG contribution heatmap. Every chart
-has a toggleable table view, because a tooltip should never be the only way to read a value.
+**📈 Charts you can actually read** — Recharts plus a hand-rolled SVG contribution heatmap, with
+shared tooltips and legends. Every chart has a **Values** toggle that shows the data as a table, and
+every view has proper loading, empty and error states.
 
-**📱 Responsive UI with light + dark modes** — A token-driven design system that adapts to
-`prefers-color-scheme` and respects `prefers-reduced-motion`.
-
----
-
-## Screenshots
-
-|  |  |
-| --- | --- |
-| ![Dashboard overview](docs/screenshots/dashboard.png) | ![Contribution calendar](docs/screenshots/heatmap.png) |
-| **Dashboard overview** — KPI tiles for each connected platform with the range filter applied. | **Contribution calendar** — GitHub events per day, bucketed against the window's own maximum. |
-| ![Platform charts](docs/screenshots/charts.png) | ![Connect platforms](docs/screenshots/connect.png) |
-| **Activity charts** — Daily trend, activity by type, and most-active repositories. | **Connect platforms** — OAuth for GitHub, username handoff for LeetCode and Codeforces. |
-
-| ![Light mode](docs/screenshots/light-mode.png) |
-| --- |
-| **Light mode** — The full token set inverts; chart colours are a selected light ramp, not an inversion of the dark one. |
+**🌑 Dark-first design system** — Geist type, a token-driven dark theme, a contrast-checked chart
+palette, responsive layouts, and respect for `prefers-reduced-motion`.
 
 ---
 
@@ -75,13 +109,13 @@ has a toggleable table view, because a tooltip should never be the only way to r
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 19 · Vite 8 · React Router 7 · Recharts 3 · Axios · plain CSS design system |
+| **Frontend** | React 19 · Vite 8 · React Router 7 · Recharts 3 · Axios · Geist · plain CSS design system |
 | **Backend** | Node.js (ESM) · Express 5 · Prisma 6 · Zod 4 · Axios |
 | **Database** | PostgreSQL — 16 locally via Docker, 18.4 on Neon in production · Prisma Migrate |
 | **Jobs** | BullMQ 5 · Redis (ioredis) |
 | **Auth** | jsonwebtoken · bcrypt · Node `crypto` (AES-256-CBC) · GitHub OAuth |
 | **Infra** | Docker Compose (local) · Vercel · Render · Neon · Upstash · GitHub Actions |
-| **Tooling** | ESLint 10 · nodemon |
+| **Tooling** | ESLint 10 · Vitest · nodemon |
 
 ---
 
@@ -166,14 +200,18 @@ npm run worker:dev       # worker — required, or nothing ever syncs
 
 ## Testing
 
-There is **no automated test suite yet** — it is the most significant gap in the project and is
-tracked below.
+```bash
+cd frontend && npm test          # Vitest unit tests for the data helpers
+```
 
-What is enforced today, on every pull request via GitHub Actions:
+Coverage is still thin — the frontend's data-shaping helpers (`lib/derive`, formatting, ranges) are
+tested; the backend has no automated tests yet.
+
+What runs on every pull request via GitHub Actions:
 
 ```bash
 cd frontend && npm run lint && npm run build    # ESLint + production build
-cd backend  && npx prisma validate              # schema validity
+cd backend  && npx prisma validate              # schema validity + a syntax check of src/
 ```
 
 Manual verification is scripted as a checklist in
@@ -210,27 +248,25 @@ SQL, and the dashboard renders live data.
 Completed:
 
 - [x] Three-platform integration with adapters and normalizers
-- [x] GitHub OAuth with encrypted token storage
+- [x] GitHub sign-in and GitHub OAuth with encrypted token storage
 - [x] Analytics engine with event/snapshot models
 - [x] Background sync via BullMQ with scheduled fan-out
-- [x] Analytics dashboard with light and dark modes
+- [x] Per-platform sync status (`lastSyncedAt`, last error) and a job status endpoint
+- [x] Multi-page dashboard with dedicated GitHub, LeetCode and Codeforces pages
+- [x] Public landing page and no-login demo
 - [x] Dockerized local development
 - [x] Production deployment with environment-driven config
 - [x] CI pipeline — lint, build and schema checks on every pull request
 
 Planned:
 
-- [ ] **Automated tests** — unit coverage for the analytics pure functions and adapter normalizers
-- [ ] **Insight-driven analytics** — streaks, consistency, best coding day/time, period-over-period
-      comparison. Would have to be GitHub-only and computed over all history to be meaningful
+- [ ] **Backend tests** — unit coverage for the analytics functions and adapter normalizers, and
+      running the Vitest suite in CI
 - [ ] **Growth curves from snapshot history** — historical rows are currently discarded in favour of
       the latest value; those rows *are* the growth curve
-- [ ] **`lastSyncedAt` on `ConnectedPlatform`** — without it, a worker outage is indistinguishable
-      from user inactivity
-- [ ] **Job status endpoint** — the dashboard currently polls on a fixed delay after a sync
 - [ ] **Activity retention** — snapshots grow unbounded against a 0.5 GB free-tier cap
 - [ ] **Structured logging** — replace `console.*` with a real logger and request ids
-- [ ] **Token refresh and disconnect** — revoke or re-authorize a platform from the UI
+- [ ] **Token refresh** — re-authorize an expired GitHub connection from the UI
 - [ ] **Additional platforms** — GitLab, HackerRank, Stack Overflow
 
 ---
@@ -239,7 +275,7 @@ Planned:
 
 1. Fork and branch: `git checkout -b feat/your-feature`
 2. Keep to the existing structure — adapters stay platform-shaped, normalizers stay database-shaped
-3. Run `npm run lint` and `npm run build` in `frontend/`
+3. Run `npm run lint`, `npm test` and `npm run build` in `frontend/`
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org/)
 5. Open a pull request. CI must pass before it can be merged
 
@@ -248,8 +284,8 @@ Planned:
 - **The event/snapshot distinction is intentional.** Before proposing that LeetCode or Codeforces
   adopt submission-history APIs, read the [integration model](docs/ARCHITECTURE.md#the-integration-model).
 - **The chart palette is validated.** The `--viz-*` tokens in
-  [`frontend/src/styles/dashboard.css`](frontend/src/styles/dashboard.css) were checked for contrast
-  and colour-vision separation against both light and dark surfaces. Re-run that validation before
+  [`frontend/src/styles/charts.css`](frontend/src/styles/charts.css) were checked for contrast
+  and colour-vision separation against the dark surfaces. Re-run that validation before
   changing them.
 
 ---
